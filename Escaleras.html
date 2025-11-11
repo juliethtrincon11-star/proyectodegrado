@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <title>Serpientes y Escaleras</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <style>
+    :root {
+      --board-gap: 12px;
+      --right-width: 420px;
+      --primario: #52d9bb;
+      --secundario: #000000;
+      --coliz: #000;
+      --borde-coliz: #b7f54a;
+      --colder: #000;
+      --borde-colder: #ff428a;
+      --fondo: #000;
+      --detalle: #729ba1;
+      --menu-altura: 82px;
+      --texto: #d2d3d5;
+      --negrilla: #ab62b4;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family: 'Poppins', sans-serif;
+      background: var(--fondo);
+      color: var(--texto);
+      display:flex;
+      flex-direction:column;
+      min-height:100vh;
+    }
+    header{
+      background: var(--primario);
+      padding:14px 12px;
+      text-align:center;
+      box-shadow:0 1px 6px rgba(0,0,0,0.06);
+      position:sticky;
+      top:0;
+      z-index:50;
+    }
+    header h1{
+      margin:0;
+      font-size:30px;
+      color: black;
+    }
+    strong {
+      color: var(--negrilla); 
+      font-size: 25px;
+    }
+
+    #main {
+      display:grid;
+      grid-template-columns: 1fr var(--right-width);
+      gap:var(--board-gap);
+      padding:16px;
+      align-items:start;
+      width:100%;
+      max-width:1400px;
+      margin:0 auto;
+      flex:1;
+    }
+
+    #boardWrap{
+      background:var(--secundario);
+      border:6px solid var(--detalle);
+      padding:10px;
+      border-radius:8px
+    }
+
+    #board{
+      display:grid;
+      grid-template-columns: repeat(10, 1fr);
+      grid-template-rows: repeat(10, 1fr);
+      width:100%;
+      aspect-ratio:1/1;
+      position:relative;
+      gap:2px;
+      background:var(--secundario);
+    }
+    .cell{
+      background: rgba(82, 217, 187, 0.7);
+      border:1px solid var(--detalle);
+      display:flex;
+      align-items:flex-start;
+      justify-content:flex-end;
+      padding:6px;
+      font-size:16px;
+      position:relative;
+    }
+
+    #right {
+      display:flex;
+      flex-direction:column;
+      gap:12px;
+      align-items:stretch;
+    }
+    .panel{
+      background: var(--secundario);
+      border:6px solid var(--detalle);
+      padding:12px;
+      border-radius:12px;
+    }
+    .panel h3{
+      margin:6px 0 10px 0
+    }
+
+    #playersList div{
+      margin-bottom:8px
+    }
+    .playerDot{
+      display:inline-block;
+      width:14px;
+      height:14px;
+      border-radius:50%;
+      margin-right:8px;
+      vertical-align:middle}
+
+    #questionBox button{
+      display:block;
+      margin:6px 0;
+      padding:8px;
+      border-radius:6px;
+      border:2px solid var(--secundario);
+      background: var(--borde-colder);
+      cursor:pointer
+    }
+
+    #questionBox button:hover{
+      background:var(--negrilla);
+    }
+
+    #messages{
+      min-height:70px;
+      background: var(--secundario);
+      border:3px solid var(--negrilla);
+      padding:10px;
+      border-radius:6px
+    }
+
+    .playerToken{
+      position:absolute;
+      border-radius:50%;
+      width:18px;
+      height:18px;
+      box-shadow:0 1px 2px rgba(0,0,0,0.25);
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      color:#fff;
+      font-size:11px}
+
+    @media (max-width:1000px){
+      #main{grid-template-columns:1fr; padding:12px}
+      #board{height:calc(70vmin); width:100%}
+      :root{--right-width:100%}
+    }
+  </style>
+</head>
+<body>
+  <header><h1>🎲 Juego de Serpientes y Escaleras — Educación financiera</h1></header>
+
+  <div id="main">
+    <div id="boardWrap" aria-label="Tablero">
+      <div id="board" role="grid" aria-label="Tablero 10 por 10"></div>
+    </div>
+
+    <div id="right">
+      <div class="panel" id="colPlayers">
+        <h3>👥 Configurar jugadores</h3>
+        <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px">
+          <label for="numPlayers" style="margin-right:6px">Jugadores (2–6)</label>
+          <input id="numPlayers" type="number" min="2" max="6" value="2" style="width:64px;padding:6px" />
+          <button id="btnCreate" style="margin-left:6px">Crear campos</button>
+        </div>
+
+        <div id="playersConfig" style="margin-bottom:8px"></div>
+        <div style="display:flex;gap:8px">
+          <button id="btnStart">Iniciar partida</button>
+          <button id="btnReset" style="background:#888">Reiniciar</button>
+        </div>
+
+        <hr style="margin:10px 0"/>
+
+        <h3>👥 Jugadores</h3>
+        <div id="playersList" aria-live="polite"></div>
+
+        <h3 style="margin-top:12px">📢 Movimiento</h3>
+        <div id="messages">Juego no iniciado.</div>
+
+        <div style="margin-top:8px">
+          <button id="btnRoll" disabled style="background:var(--borde-coliz);">🎲 Lanzar dado</button>
+        </div>
+
+        <hr style="margin:12px 0;opacity:.6"/>
+
+        <div id="questionBox" style="display:block">
+          <h3 style="margin:6px 0">❓ Pregunta de Finanzas</h3>
+          <div id="questionText">Lanza el dado para recibir una pregunta.</div>
+          <div id="answers" style="margin-top:8px"></div>
+        </div>
+      </div>
+
+      <div class="panel" id="colRules">
+        <h3>📜 Reglas</h3>
+        <ol>
+          <li>Cada jugador lanza el dado en su turno.</li>
+          <li>Antes de moverse debe responder una <b>pregunta de finanzas</b>.</li>
+          <li>Si responde bien ✅, avanza lo que indique el dado <b>(aplican serpientes y escaleras)</b>.</li>
+          <li>Si responde mal ❌, se muestra la respuesta correcta y <b>no avanza</b>.</li>
+          <li>Si cae en una escalera ⬆️, sube a la casilla indicada.</li>
+          <li>Si cae en una serpiente 🐍, baja a la casilla indicada.</li>
+          <li>El primer jugador en llegar exactamente a la casilla <b>100</b> gana.</li>
+        </ol>
+
+        <h3>📝 Nota</h3>
+        <p>Las <b>escaleras</b> aparecen como <span style="color:var(--borde-colder);">líneas rosadas rectas</span> y las <b>serpientes</b> como <span style="color:var(--borde-coliz);">curvas verdes</span>.</p>
+        <strong><p>Vuelve a la interfaz principal <a href="index.html">¡PULSANDO AQUÍ!</a></p></strong>
+      </div>
+    </div>
+  </div>
+
+<script>
+const SNAKES = {17:4,19:7,21:9,43:34,49:30,62:18,64:60,87:24,95:75,98:79};
+const LADDERS = {3:22,5:8,11:26,20:29,27:56,36:44,51:67,71:92,80:99};
+const QUESTIONS = [
+  {q:"¿Qué es un presupuesto?", options:["Un gasto innecesario","Un plan de gastos e ingresos","Un impuesto"], answer:1},
+  {q:"¿Qué significa ahorrar?", options:["Pedir préstamos","Guardar parte de los ingresos","Gastar todo el dinero"], answer:1},
+  {q:"¿Qué es interés compuesto?", options:["Interés sobre interés","Interés fijo sin cambios","Un impuesto"], answer:0},
+  {q:"¿Qué significa diversificar inversiones?", options:["Repartir el dinero en distintos activos","No invertir nunca","Poner todo en una sola acción"], answer:0},
+  {q:"¿Por qué conviene tener un fondo de emergencia?", options:["Para gastar en lujos","Para imprevistos","Para evitar ahorrar"], answer:1},
+  {q:"¿Qué es una inversión?", options:["Poner dinero para generar ganancias","Un gasto en ocio","Comprar cosas sin valor"], answer:0},
+  {q:"¿Qué es una tasa de interés?", options:["El porcentaje que se paga o se gana por usar dinero","El precio de un producto","Un tipo de impuesto"], answer:0},
+  {q:"¿Qué significa ingreso?", options:["El dinero que recibes","El dinero que gastas","El dinero que prestas"], answer:0},
+  {q:"¿Qué significa gasto?", options:["El dinero que guardas","El dinero que ganas","El dinero que usas para comprar o pagar algo"], answer:2},
+  {q:"¿Qué es el salario?", options:["El pago que recibe una persona por su trabajo","Un impuesto","El dinero prestado"], answer:0},
+  {q:"¿Qué es una deuda?", options:["El dinero que debes pagar porque lo pediste prestado","Un ingreso extra","El dinero que ahorraste"], answer:0},
+  {q:"¿Qué es el ahorro de emergencia?", options:["Dinero guardado para imprevistos","Dinero para vacaciones","Dinero para lujos"], answer:0},
+  {q:"¿Qué es el consumo responsable?", options:["No gastar nunca","Gastar sin pensar","Gastar de forma consciente y planificada"], answer:2},
+  {q:"¿Qué es el crédito?", options:["Dinero prestado que se debe devolver con intereses","Dinero regalado","Un tipo de ahorro"], answer:0},
+  {q:"¿Qué es una tarjeta de crédito?", options:["Un medio de pago con dinero prestado","Un cheque","Dinero en efectivo"], answer:0},
+  {q:"¿Qué es una tarjeta de débito?", options:["Un préstamo automático","Un medio de pago con tu propio dinero en el banco","Un ahorro fijo"], answer:1},
+  {q:"¿Qué significa inversión a largo plazo?", options:["Dinero para gastar mañana","Dinero invertido que dará beneficios en varios años","Dinero para emergencias"], answer:1},
+  {q:"¿Qué significa liquidez?", options:["Un préstamo","La facilidad de convertir un activo en dinero en efectivo","El dinero en el banco"], answer:1},
+  {q:"¿Qué es un gasto fijo?", options:["Un gasto que se repite regularmente como la renta","Un gasto imprevisto","Un gasto innecesario"], answer:0},
+  {q:"¿Qué es un gasto variable?", options:["Un gasto de entretenimiento","Un gasto que cambia cada mes","Un gasto que nunca cambia"], answer:1},
+  {q:"¿Qué es un ingreso pasivo?", options:["El salario mensual","El dinero que recibes sin trabajar activamente","Un gasto mensual"], answer:1},
+  {q:"¿Qué significa endeudarse?", options:["Ahorrar dinero","Adquirir deudas","Recibir un salario"], answer:1},
+  {q:"¿Qué es un activo?", options:["Algo que te genera ingresos o valor","Algo que solo genera gastos","Un préstamo"], answer:0},
+  {q:"¿Qué es un pasivo?", options:["Algo que genera ingresos","Algo que debes o pagas","Un ahorro fijo"], answer:1},
+  {q:"¿Qué es la inflación?", options:["El aumento general de precios en la economía","La reducción de precios","El aumento del salario"], answer:0},
+  {q:"¿Qué significa patrimonio neto?", options:["La suma de deudas","La diferencia entre activos y pasivos","El ahorro de emergencia"], answer:1},
+  {q:"¿Qué es el interés simple?", options:["Un impuesto sobre el ahorro","El cálculo de intereses solo sobre el capital inicial","Interés sobre interés"], answer:1},
+  {q:"¿Qué es un préstamo?", options:["Dinero que se devuelve con intereses","Dinero regalado","Dinero que no se paga"], answer:0},
+  {q:"¿Qué significa amortización?", options:["El proceso de pagar una deuda en cuotas","Un ahorro adicional","Un gasto innecesario"], answer:0},
+  {q:"¿Qué significa diversificar ingresos?", options:["Tener varias fuentes de ingreso","Vivir solo de un salario","Ahorrar en una cuenta"], answer:0},
+  {q:"¿Qué significa bancarización?", options:["Tener acceso y uso de servicios financieros formales","Ahorrar en casa","Pedir dinero prestado a amigos"], answer:0},
+  {q:"¿Qué es una inversión de alto riesgo?", options:["Una que puede dar grandes ganancias pero también grandes pérdidas","Una inversión sin riesgo","Un gasto fijo"], answer:0},
+  {q:"¿Qué es el ahorro programado?", options:["Un ahorro que se hace automáticamente en fechas establecidas","Un gasto en ocio","Un ingreso extra"], answer:0},
+  {q:"¿Qué significa tasa de ahorro?", options:["El porcentaje de ingresos que una persona guarda","Un impuesto al ahorro","La tasa de interés del banco"], answer:0},
+  {q:"¿Qué es un plan de pensiones?", options:["Un ahorro para la jubilación","Un seguro de salud","Un gasto fijo"], answer:0},
+  {q:"¿Qué es el historial crediticio?", options:["El registro de deudas y pagos de una persona","El ahorro total","Un impuesto nuevo"], answer:0},
+  {q:"¿Qué significa invertir en bienes raíces?", options:["Comprar propiedades para obtener rentas o venderlas","Comprar ropa","Pagar impuestos"], answer:0},
+  {q:"¿Qué es la educación financiera?", options:["El conocimiento para manejar bien el dinero","Un curso de matemáticas","Un gasto fijo"], answer:0},
+  {q:"¿Qué es la deuda buena?", options:["Una deuda que se usa para invertir y generar ingresos","Una deuda innecesaria","Una deuda impaga"], answer:0},
+  {q:"¿Qué es la deuda mala?", options:["Una deuda para lujos innecesarios","Una deuda para comprar una casa","Una deuda productiva"], answer:0},
+  {q:"¿Qué significa solvencia económica?", options:["Capacidad de pagar deudas sin dificultad","No tener ingresos","Ahorrar mucho dinero"], answer:0},
+  {q:"¿Qué es un seguro?", options:["Un contrato para protegerte de riesgos a cambio de un pago","Un tipo de ahorro","Un préstamo"], answer:0},
+  {q:"¿Qué significa prima de seguro?", options:["El pago periódico por tener un seguro","La cantidad asegurada","Un ahorro fijo"], answer:0},
+  {q:"¿Qué es un gasto hormiga?", options:["Pequeños gastos frecuentes que afectan el presupuesto","Un gasto grande mensual","Un ingreso pasivo"], answer:0},
+  {q:"¿Qué significa invertir en acciones?", options:["Comprar partes de una empresa para obtener ganancias","Ahorrar en una cuenta","Comprar una casa"], answer:0},
+  {q:"¿Qué es un dividendo?", options:["La parte de las ganancias que una empresa reparte a los accionistas","Un tipo de impuesto","Un gasto fijo"], answer:0},
+  {q:"¿Qué es una tasa de interés variable?", options:["Una tasa que cambia con el tiempo","Una tasa fija para siempre","Un impuesto nuevo"], answer:0},
+  {q:"¿Qué es la deuda externa?", options:["La deuda que un país tiene con otros países","Una deuda personal","Un préstamo bancario local"], answer:0},
+  {q:"¿Qué es el déficit fiscal?", options:["Cuando un gobierno gasta más de lo que ingresa","Cuando los ingresos superan a los gastos","Un tipo de impuesto"], answer:0},
+  {q:"¿Qué es el superávit fiscal?", options:["Cuando los ingresos superan los gastos del gobierno","Cuando un país pide préstamos","Cuando los gastos son mayores que ingresos"], answer:0},
+  {q:"¿Qué significa tasa de cambio?", options:["El valor de una moneda respecto a otra","Un impuesto al comercio","El interés de un préstamo"], answer:0},
+  {q:"¿Qué es una economía sostenible?", options:["Una que satisface necesidades actuales sin comprometer a futuras generaciones","Una economía que gasta más de lo que tiene","Una economía basada en deudas"], answer:0},
+  {q:"¿Qué es la Bolsa de Valores?", options:["Un mercado donde se compran y venden acciones","Un banco de ahorro","Una casa de cambio"], answer:0},
+  {q:"¿Qué es una criptomoneda?", options:["Una moneda digital descentralizada","Un tipo de préstamo","Un billete físico"], answer:0},
+  {q:"¿Qué es el ahorro voluntario?", options:["Dinero que decides guardar por decisión propia","Dinero que te descuentan obligatoriamente","Un gasto mensual"], answer:0},
+  {q:"¿Qué es la jubilación?", options:["El retiro laboral con acceso a una pensión","Un gasto adicional","Un préstamo"], answer:0},
+  {q:"¿Qué es una tasa de retorno?", options:["La ganancia o pérdida de una inversión en un periodo","Un impuesto nuevo","Un gasto fijo"], answer:0},
+  {q:"¿Qué es un crédito hipotecario?", options:["Un préstamo para comprar vivienda","Un préstamo de consumo","Un gasto fijo"], answer:0},
+  {q:"¿Qué es un microcrédito?", options:["Un préstamo de bajo monto para pequeños negocios","Un impuesto menor","Un gasto variable"], answer:0},
+  {q:"¿Qué significa bancarrota?", options:["Incapacidad de pagar deudas","Un gasto fijo","Un ahorro obligatorio"], answer:0},
+  {q:"¿Qué significa capital?", options:["Los recursos económicos o financieros disponibles","Un gasto fijo","Un ingreso pasivo"], answer:0},
+  {q:"¿Qué es una tasa de usura?", options:["Una tasa de interés excesivamente alta e ilegal","Un interés normal","Un impuesto"], answer:0},
+  {q:"¿Qué es un presupuesto balanceado?", options:["Cuando ingresos y gastos están equilibrados","Cuando los gastos son mayores","Cuando los ingresos son cero"], answer:0},
+  {q:"¿Qué es el salario mínimo?", options:["La remuneración más baja que puede recibir un trabajador por ley","Un gasto mensual","Un impuesto"], answer:0},
+  {q:"¿Qué es el desempleo?", options:["La situación de no tener trabajo","Un gasto fijo","Un ingreso pasivo"], answer:0},
+  {q:"¿Qué es la economía informal?", options:["Actividades económicas no reguladas por el Estado","El sistema bancario","La bolsa de valores"], answer:0},
+  {q:"¿Qué es el interés moratorio?", options:["El interés que se cobra por pagar una deuda tarde","Un interés normal","Un impuesto"], answer:0},
+  {q:"¿Qué es la tasa de interés preferencial?", options:["La tasa más baja que ofrecen los bancos a sus mejores clientes","Un impuesto al ahorro","Un gasto fijo"], answer:0},
+  {q:"¿Qué significa liquidez personal?", options:["La capacidad de disponer de efectivo rápidamente","Un ingreso pasivo","Un gasto hormiga"], answer:0},
+  {q:"¿Qué es el ahorro infantil?", options:["El dinero que los niños guardan para aprender el valor del dinero","Un préstamo","Un impuesto"], answer:0},
+  {q:"¿Qué es un seguro de vida?", options:["Protección económica para la familia en caso de fallecimiento","Un ahorro voluntario","Un préstamo bancario"], answer:0},
+  {q:"¿Qué es la economía circular?", options:["Un modelo que busca reducir, reutilizar y reciclar","Una economía basada en deuda","Un gasto variable"], answer:0},
+  {q:"¿Qué es la tasa de desempleo?", options:["El porcentaje de personas sin trabajo en un país","Un gasto fijo","Un impuesto laboral"], answer:0},
+  {q:"¿Qué es el ahorro energético?", options:["El uso eficiente de energía para reducir costos","Un impuesto","Un gasto fijo"], answer:0},
+  {q:"¿Qué es el ahorro bancario?", options:["El dinero guardado en cuentas de un banco","Un préstamo","Un gasto mensual"], answer:0},
+  {q:"¿Qué es la tasa de inflación anual?", options:["El porcentaje que aumentan los precios en un año","Un gasto variable","Un impuesto"], answer:0},
+  {q:"¿Qué es una deuda estudiantil?", options:["Un préstamo para financiar estudios","Un ahorro fijo","Un gasto mensual"], answer:0},
+  {q:"¿Qué es el costo de oportunidad?", options:["El valor de la mejor opción que se deja al elegir otra","Un gasto fijo","Un impuesto"], answer:0},
+  {q:"¿Qué es un bono del Estado?", options:["Un título de deuda emitido por el gobierno","Un préstamo personal","Un gasto mensual"], answer:0},
+  {q:"¿Qué es un presupuesto familiar?", options:["Un plan de ingresos y gastos del hogar","Un gasto fijo","Un préstamo"], answer:0},
+  {q:"¿Qué es la canasta básica?", options:["El conjunto de bienes y servicios esenciales para una familia","Un préstamo bancario","Un gasto variable"], answer:0},
+  {q:"¿Qué es la recesión económica?", options:["Una disminución de la actividad económica en un país","Un gasto fijo","Un impuesto"], answer:0},
+  {q:"¿Qué es la prosperidad económica?", options:["Un periodo de crecimiento y bienestar financiero","Un gasto variable","Un ahorro fijo"], answer:0},
+  {q:"¿Qué es el ahorro voluntario de pensiones?", options:["Dinero que una persona guarda adicionalmente para su jubilación","Un gasto fijo","Un préstamo"], answer:0},
+  {q:"¿Qué significa inversión social?", options:["Invertir en proyectos que benefician a la sociedad","Un gasto variable","Un impuesto"], answer:0},
+  {q:"¿Qué es un gasto imprevisto?", options:["Un gasto inesperado que no estaba en el presupuesto","Un gasto fijo","Un ahorro obligatorio"], answer:0},
+  {q:"¿Qué es el consumo sostenible?", options:["Usar recursos cuidando el medio ambiente y pensando en el futuro","Un gasto hormiga","Un impuesto"], answer:0},
+  {q:"¿Qué es el presupuesto participativo?", options:["Un mecanismo donde los ciudadanos deciden el uso de recursos públicos","Un gasto fijo","Un préstamo"], answer:0},
+  {q:"¿Qué es el salario emocional?", options:["Beneficios no económicos que motivan al trabajador","Un gasto fijo","Un impuesto"], answer:0},
+  {q:"¿Qué es el gasto público?", options:["El dinero que el Estado usa para servicios y obras","Un préstamo","Un ahorro"], answer:0},
+  {q:"¿Qué significa déficit comercial?", options:["Cuando un país importa más de lo que exporta","Un gasto fijo","Un impuesto"], answer:0},
+  {q:"¿Qué significa superávit comercial?", options:["Cuando un país exporta más de lo que importa","Un gasto variable","Un impuesto"], answer:0}
+];
+
+const boardEl = document.getElementById('board');
+const btnCreate = document.getElementById('btnCreate');
+const playersConfigEl = document.getElementById('playersConfig');
+const btnStart = document.getElementById('btnStart');
+const btnReset = document.getElementById('btnReset');
+const playersListEl = document.getElementById('playersList');
+const btnRoll = document.getElementById('btnRoll');
+const messagesEl = document.getElementById('messages');
+const questionTextEl = document.getElementById('questionText');
+const answersEl = document.getElementById('answers');
+const numPlayersInput = document.getElementById('numPlayers');
+
+let cells = []; 
+let players = [];      
+let currentPlayer = 0;
+let pending = null;  
+let gameOver = false;
+
+function createBoard(){
+  boardEl.innerHTML = '';
+  cells = [];
+
+  for(let rowFromTop = 0; rowFromTop < 10; rowFromTop++){
+    const rowFromBottom = 9 - rowFromTop;
+    for(let col = 0; col < 10; col++){
+      const cell = document.createElement('div');
+      cell.className = 'cell';
+      let number;
+      if(rowFromBottom % 2 === 0){
+        number = rowFromBottom * 10 + col + 1;
+      } else {
+        number = rowFromBottom * 10 + (10 - col);
+      }
+      cell.textContent = number;
+      boardEl.appendChild(cell);
+      cells[number] = cell;
+    }
+  }
+
+  requestAnimationFrame(()=>{ drawOverlay(); drawPlayers(); });
+}
+
+function drawOverlay(){
+  const prev = boardEl.querySelector('svg.overlay');
+  if(prev) prev.remove();
+
+  const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.classList.add('overlay');
+  svg.setAttribute('width','100%');
+  svg.setAttribute('height','100%');
+  svg.style.position = 'absolute';
+  svg.style.left = 0;
+  svg.style.top = 0;
+  svg.setAttribute('preserveAspectRatio','none');
+
+  function centerOf(n){
+    const cell = cells[n];
+    const cellRect = cell.getBoundingClientRect();
+    const boardRect = boardEl.getBoundingClientRect();
+    const x = (cellRect.left - boardRect.left) + cellRect.width/2;
+    const y = (cellRect.top - boardRect.top) + cellRect.height/2;
+    return {x,y};
+  }
+
+  for(const [s,e] of Object.entries(LADDERS)){
+    const a = centerOf(Number(s));
+    const b = centerOf(Number(e));
+    const line = document.createElementNS(svg.namespaceURI,'line');
+    line.setAttribute('x1', a.x);
+    line.setAttribute('y1', a.y);
+    line.setAttribute('x2', b.x);
+    line.setAttribute('y2', b.y);
+    line.setAttribute('stroke','#ff428a');
+    line.setAttribute('stroke-width', Math.max(3, boardEl.clientWidth/150));
+    line.setAttribute('stroke-linecap','round');
+    svg.appendChild(line);
+  }
+
+  for(const [s,e] of Object.entries(SNAKES)){
+    const a = centerOf(Number(s));
+    const b = centerOf(Number(e));
+    const path = document.createElementNS(svg.namespaceURI,'path');
+    const cx = (a.x + b.x)/2;
+    const cy = (a.y + b.y)/2 - Math.max(40, boardEl.clientHeight/10);
+    const d = `M ${a.x} ${a.y} Q ${cx} ${cy} ${b.x} ${b.y}`;
+    path.setAttribute('d', d);
+    path.setAttribute('stroke','#b7f54a');
+    path.setAttribute('stroke-width', Math.max(3, boardEl.clientWidth/120));
+    path.setAttribute('fill','none');
+    path.setAttribute('stroke-linecap','round');
+    svg.appendChild(path);
+  }
+
+  boardEl.appendChild(svg);
+}
+
+btnCreate.addEventListener('click', ()=> {
+  const n = Math.max(2, Math.min(6, parseInt(numPlayersInput.value) || 2));
+  playersConfigEl.innerHTML = '';
+  for(let i=0;i<n;i++){
+    const div = document.createElement('div');
+    div.style.display = 'flex';
+    div.style.gap = '8px';
+    div.style.marginBottom = '6px';
+    div.innerHTML = `
+      <input id="pname${i}" placeholder="Jugador ${i+1}" style="flex:1;padding:6px" />
+      <input id="pcolor${i}" type="color" value="#${Math.floor(Math.random()*16777215).toString(16)}" />
+    `;
+    playersConfigEl.appendChild(div);
+  }
+});
+
+btnStart.addEventListener('click', ()=>{
+  const inputs = playersConfigEl.querySelectorAll('input[id^=pname]');
+  if(inputs.length < 2){ alert('Crea primero los campos de jugadores (botón "Crear campos")'); return; }
+  players = [];
+  inputs.forEach((inp, idx) => {
+    const name = inp.value.trim() || `Jugador ${idx+1}`;
+    const color = (document.getElementById('pcolor'+idx).value) || '#'+Math.floor(Math.random()*16777215).toString(16);
+    players.push({name, color, position:1});
+  });
+  currentPlayer = 0; gameOver = false; pending = null;
+  btnRoll.disabled = false;
+  messagesEl.innerHTML = `¡Comienza el juego! Turno de <b>${players[0].name}</b>.`;
+  renderPlayersList();
+  drawPlayers();
+  requestAnimationFrame(()=> drawOverlay());
+});
+
+btnReset.addEventListener('click', ()=>{
+  players = [];
+  currentPlayer = 0;
+  pending = null;
+  gameOver = false;
+  playersConfigEl.innerHTML = '';
+  playersListEl.innerHTML = '';
+  messagesEl.innerHTML = 'Juego reiniciado.';
+  questionTextEl.textContent = 'Lanza el dado para recibir una pregunta.';
+  answersEl.innerHTML = '';
+  btnRoll.disabled = true;
+});
+
+function renderPlayersList(){
+  playersListEl.innerHTML = '';
+  players.forEach((p, idx)=>{
+    const d = document.createElement('div');
+    d.innerHTML = `<span class="playerDot" style="background:${p.color}"></span> <b>${p.name}</b> — casilla <span id="pos${idx}">${p.position}</span>`;
+    playersListEl.appendChild(d);
+  });
+}
+
+function drawPlayers(){
+  document.querySelectorAll('.playerToken').forEach(e => e.remove());
+
+  const groups = {};
+  players.forEach((p, idx) => {
+    if(!groups[p.position]) groups[p.position] = [];
+    groups[p.position].push({p, idx});
+  });
+
+  for(const posStr of Object.keys(groups)){
+    const pos = Number(posStr);
+    const group = groups[pos];
+    const cell = cells[pos];
+    if(!cell) continue;
+    const rect = cell.getBoundingClientRect();
+    const boardRect = boardEl.getBoundingClientRect();
+
+    const count = group.length;
+    const cols = Math.ceil(Math.sqrt(count));
+    const rows = Math.ceil(count/cols);
+    const pad = 6;
+    const slotW = (rect.width - pad*2)/cols;
+    const slotH = (rect.height - pad*2)/rows;
+
+    group.forEach((item, i) => {
+      const col = i % cols;
+      const row = Math.floor(i/cols);
+      const dot = document.createElement('div');
+      dot.className = 'playerToken';
+      dot.style.background = item.p.color;
+      const w = Math.max(14, Math.min(20, slotW*0.8));
+      const h = Math.max(14, Math.min(20, slotH*0.8));
+      dot.style.width = w + 'px';
+      dot.style.height = h + 'px';
+      const left = (rect.left - boardRect.left) + pad + col*slotW + slotW/2 - w/2;
+      const top  = (rect.top  - boardRect.top)  + pad + row*slotH + slotH/2 - h/2;
+      dot.style.left = left + 'px';
+      dot.style.top  = top + 'px';
+      dot.title = item.p.name;
+      boardEl.appendChild(dot);
+    });
+  }
+
+  players.forEach((p, idx) => {
+    const posSpan = document.getElementById('pos'+idx);
+    if(posSpan) posSpan.textContent = p.position;
+  });
+}
+
+btnRoll.addEventListener('click', ()=>{
+  if(gameOver) return;
+  if(players.length < 2){ alert('Configura al menos 2 jugadores'); return; }
+  const player = players[currentPlayer];
+  const dice = Math.floor(Math.random()*6)+1;
+  pending = {playerIndex: currentPlayer, dice};
+  messagesEl.innerHTML = `<b>${player.name}</b> sacó <b>${dice}</b>. Debe responder la pregunta para poder avanzar.`;
+  showQuestion();
+  btnRoll.disabled = true;
+});
+
+function showQuestion(){
+  const q = QUESTIONS[Math.floor(Math.random()*QUESTIONS.length)];
+  questionTextEl.textContent = q.q;
+  answersEl.innerHTML = '';
+  q.options.forEach((opt, i) => {
+    const btn = document.createElement('button');
+    btn.textContent = opt;
+    btn.onclick = ()=> checkAnswer(i === q.answer, q);
+    answersEl.appendChild(btn);
+  });
+}
+
+function checkAnswer(isCorrect, q){
+  if(!pending) return;
+  const move = pending;
+  const player = players[move.playerIndex];
+
+  if(isCorrect){
+    let newPos = player.position + move.dice;
+    if(newPos > 100){
+      messagesEl.innerHTML = `${player.name} respondió bien ✅ pero necesita el número exacto para llegar a 100. Se queda en ${player.position}.`;
+    } else {
+      messagesEl.innerHTML = `${player.name} respondió bien ✅ y avanza a la casilla ${newPos}.`;
+      if(LADDERS[newPos]){
+        newPos = LADDERS[newPos];
+        messagesEl.innerHTML += `<br>⬆️ Subió por una escalera a ${newPos}.`;
+      } else if(SNAKES[newPos]){
+        newPos = SNAKES[newPos];
+        messagesEl.innerHTML += `<br>🐍 Bajó por una serpiente a ${newPos}.`;
+      }
+      player.position = newPos;
+    }
+  } else {
+    messagesEl.innerHTML = `${player.name} respondió mal ❌. La respuesta correcta era: "<b>${q.options[q.answer]}</b>". No avanza.`;
+  }
+
+  drawPlayers();
+
+  if(player.position === 100){
+    messagesEl.innerHTML += `<br>🏆 <b>${player.name}</b> ha ganado la partida!`;
+    gameOver = true;
+    btnRoll.disabled = true;
+    questionTextEl.textContent = 'Partida finalizada.';
+    answersEl.innerHTML = '';
+    return;
+  }
+
+  currentPlayer = (currentPlayer + 1) % players.length;
+  messagesEl.innerHTML += `<br>👉 Turno de <b>${players[currentPlayer].name}</b>.`;
+
+  pending = null;
+  questionTextEl.textContent = 'Lanza el dado para recibir una pregunta.';
+  answersEl.innerHTML = '';
+  btnRoll.disabled = false;
+}
+
+let resizeTimer = null;
+window.addEventListener('resize', ()=> {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(()=> {
+    drawOverlay();
+    drawPlayers();
+  }, 120);
+});
+
+createBoard();
+btnCreate.click();
+</script>
+</body>
+</html>
